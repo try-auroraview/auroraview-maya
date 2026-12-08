@@ -30,6 +30,6 @@ class MayaHostAdapter(QtHostAdapterMixin, DispatcherBackedHostAdapter):
         try:
             from maya import cmds
 
-            return str(cmds.about(version=True))
+            return self._backend().run_sync(lambda: str(cmds.about(version=True)))
         except Exception:
             return None

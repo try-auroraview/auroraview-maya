@@ -12,6 +12,11 @@ from __future__ import annotations
 import logging
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
+from auroraview.integration.qt.lifetime import observe_widget_lifetime
+from auroraview.runtime import on_host_thread as on_owner
+
+from ._execution import create_runtime
+from ._session import PanelSession
 from .qt_utils import find_maya_widget
 
 logger = logging.getLogger(__name__)
@@ -75,6 +80,8 @@ class MayaWorkspaceDock:
         initial_height: int = 640,
         retain: bool = False,
         on_close: Optional[Callable[[], Any]] = None,
+        executor: Any = None,
+        owns_widget: bool = True,
     ) -> None:
         if area not in DOCK_AREAS:
             raise ValueError(
@@ -82,6 +89,9 @@ class MayaWorkspaceDock:
             )
         if widget is None and widget_factory is None:
             raise ValueError("Provide either widget or widget_factory for MayaWorkspaceDock.")
+        self._executor = executor if executor is not None else create_runtime()
+        self._owns_widget = owns_widget
+        self._session: Optional[PanelSession] = None
         self.control_name = control_name
         self.title = title
         self.widget = widget
@@ -95,6 +105,7 @@ class MayaWorkspaceDock:
         self._closed = False
         self._container_widget: Any = None
 
+    @on_owner
     def is_open(self) -> bool:
         """Return True if the Maya ``workspaceControl`` currently exists."""
         if self._closed:
@@ -106,6 +117,7 @@ class MayaWorkspaceDock:
         except Exception:
             return False
 
+    @on_owner
     def show(self, *, replace: bool = True) -> "MayaWorkspaceDock":
         """Create (or replace) the Maya ``workspaceControl`` and mount ``self.widget``."""
         from maya import cmds
@@ -113,6 +125,8 @@ class MayaWorkspaceDock:
         if _ACTIVE_DOCKS.get(self.control_name) is self and self.is_open():
             self.raise_()
             return self
+        if self._session is not None and not self._closed and not self.is_open():
+            self._release_widget(self._session)
         if self._closed:
             if self._widget_factory is None:
                 raise RuntimeError("A closed dock needs a widget_factory to reopen.")
@@ -126,6 +140,8 @@ class MayaWorkspaceDock:
             if cmds.workspaceControl(self.control_name, query=True, exists=True):
                 cmds.deleteUI(self.control_name, control=True)
 
+        session = PanelSession()
+        self._session = session
         kwargs: Dict[str, Any] = {
             "label": self.title,
             "retain": self.retain,
@@ -134,16 +150,16 @@ class MayaWorkspaceDock:
             "initialHeight": self.initial_height,
             "widthProperty": "preferred",
             "heightProperty": "preferred",
-            "closeCommand": self._release_widget,
+            "closeCommand": lambda *_args: self._release_widget(session),
         }
         if self.tab_to_control is not None:
             kwargs["tabToControl"] = list(self.tab_to_control)
         elif self.area != "floating":
             kwargs["dockToMainWindow"] = [self.area, False]
 
-        cmds.workspaceControl(self.control_name, **kwargs)
         self._closed = False
         try:
+            cmds.workspaceControl(self.control_name, **kwargs)
             self._mount_widget_into_control()
         except Exception:
             self.close()
@@ -171,6 +187,21 @@ class MayaWorkspaceDock:
         if self.widget is None and self._widget_factory is not None:
             self.widget = self._widget_factory(container)
 
+        if self._session is not None:
+            if self._owns_widget:
+                self._session.own_widget(self.widget)
+            elif callable(getattr(self.widget, "setParent", None)):
+                parent_fn = getattr(self.widget, "parent", None)
+                previous_parent = parent_fn() if callable(parent_fn) else None
+                widget = self.widget
+                self._session.add(lambda: widget.setParent(previous_parent))
+            if self._on_close is not None:
+                self._session.add(self._on_close)
+            session = self._session
+            self._session.add(
+                observe_widget_lifetime(container, lambda: self._release_widget(session))
+            )
+
         layout = container.layout()
         if layout is None:
             from qtpy.QtWidgets import QVBoxLayout
@@ -190,6 +221,7 @@ class MayaWorkspaceDock:
         if hasattr(self.widget, "show"):
             self.widget.show()
 
+    @on_owner
     def redock(
         self,
         *,
@@ -227,6 +259,7 @@ class MayaWorkspaceDock:
                 dockToMainWindow=[self.area, False],
             )
 
+    @on_owner
     def raise_(self) -> None:
         """Bring the docked control to the foreground inside Maya."""
         if not self.is_open():
@@ -235,79 +268,42 @@ class MayaWorkspaceDock:
 
         cmds.workspaceControl(self.control_name, edit=True, restore=True)
 
-    def _release_widget(self, *_args: Any) -> None:
-        """Release Python and WebView resources for either native or explicit close."""
+    @on_owner
+    def add_cleanup(self, callback: Callable[[], Any]) -> None:
+        """Attach a bridge or subscription to the current panel's lifetime."""
+        if self._session is None:
+            raise RuntimeError("Panel is not open")
+        self._session.add(callback)
+
+    @on_owner
+    def _release_widget(self, session: Optional[PanelSession] = None) -> None:
+        """Release exactly the session that received a native close callback."""
+        if session is not None and session is not self._session:
+            return
         if self._closed:
             return
         self._closed = True
         if _ACTIVE_DOCKS.get(self.control_name) is self:
             _ACTIVE_DOCKS.pop(self.control_name, None)
+        if self._session is not None:
+            self._session.close()
 
-        if self._on_close is not None:
-            try:
-                self._on_close()
-            except Exception:
-                logger.exception("on_close callback failed for %r", self.control_name)
-
-        for method_name in ("dispose", "close"):
-            fn = getattr(self.widget, method_name, None)
-            if callable(fn):
-                try:
-                    fn()
-                except Exception:
-                    logger.debug(
-                        "Widget.%s() failed while closing %r",
-                        method_name,
-                        self.control_name,
-                        exc_info=True,
-                    )
-
+    @on_owner
     def close(self) -> None:
         """Dispose the hosted widget and delete the Maya ``workspaceControl``."""
+        if self._closed:
+            return
         current = _ACTIVE_DOCKS.get(self.control_name)
         if current is not None and current is not self:
             return
-        self._release_widget()
         try:
+            self._release_widget()
+        finally:
             from maya import cmds
 
             if cmds.workspaceControl(self.control_name, query=True, exists=True):
                 cmds.deleteUI(self.control_name, control=True)
-        except Exception:
-            logger.debug(
-                "Failed to delete Maya workspaceControl %r", self.control_name, exc_info=True
-            )
 
 
-def dock_webview(
-    control_name: str,
-    title: str,
-    *,
-    url: Optional[str] = None,
-    html: Optional[str] = None,
-    area: str = "right",
-    tab_to_control: Optional[Tuple[str, int]] = None,
-    initial_width: int = 420,
-    initial_height: int = 640,
-    debug: bool = False,
-    api: Any = None,
-    on_close: Optional[Callable[[], Any]] = None,
-    **webview_kwargs: Any,
-) -> MayaWorkspaceDock:
-    """Create a Core ``QtWebView`` and dock it natively into Maya in one call."""
-    from .frontend import show_frontend
-
-    return show_frontend(
-        control_name,
-        title=title,
-        url=url,
-        html="" if url is None and html is None else html,
-        api=api,
-        area=area,
-        tab_to_control=tab_to_control,
-        initial_width=initial_width,
-        initial_height=initial_height,
-        debug=debug,
-        on_close=on_close,
-        **webview_kwargs,
-    )
+# Preserve the historical import path without coupling dock ownership to the facade.
+from ._compat import dock_webview  # noqa: E402

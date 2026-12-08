@@ -56,14 +56,20 @@ class FrontendTests(unittest.TestCase):
         self.register = register.start()
         self.addCleanup(register.stop)
 
-        def dispatch(_backend, callback):
-            self.in_main_thread = True
-            try:
-                return callback()
-            finally:
-                self.in_main_thread = False
+        class Runtime:
+            def submit(_self, callback):
+                return _self.call(callback)
 
-        dispatcher = patch("auroraview_maya.frontend.MayaDispatcherBackend.run_sync", dispatch)
+            def call(_self, callback, *args, **kwargs):
+                previous = owner.in_main_thread
+                owner.in_main_thread = True
+                try:
+                    return callback(*args, **kwargs)
+                finally:
+                    owner.in_main_thread = previous
+
+        dispatcher = patch("auroraview_maya.frontend.create_runtime", Runtime)
+        self.runtime_type = Runtime
         dispatcher.start()
         self.addCleanup(dispatcher.stop)
         self.addCleanup(close_all_docks)
@@ -83,6 +89,14 @@ class FrontendTests(unittest.TestCase):
         self.assertEqual(dock.widget.calls["tools.apply"](2), 3)
         self.assertTrue(dock.widget.shown)
         self.register.assert_called_once()
+
+    def test_multiple_panels_can_share_an_explicit_runtime(self):
+        runtime = self.runtime_type()
+        with patch("auroraview_maya.frontend.create_runtime", side_effect=AssertionError):
+            dock = show_frontend("SharedRuntime", html="<p>Shared</p>", executor=runtime)
+            view = embed_frontend("NativeControl", html="<p>Embedded</p>", executor=runtime)
+        self.assertIs(dock.widget.dispatcher.__self__, runtime)
+        self.assertIs(view.dispatcher.__self__, runtime)
 
     def test_directory_entry_and_native_control_embedding(self):
         (self.root / "index.html").write_text("<div>Panel</div>", encoding="utf-8")
@@ -150,7 +164,9 @@ class BridgeContractTests(unittest.TestCase):
         shiboken6 = types.ModuleType("shiboken6")
         shiboken6.wrapInstance = lambda pointer, base: self.fail("Mixed Qt runtimes")
         with patch.dict("sys.modules", {"shiboken2": shiboken2, "shiboken6": shiboken6}):
-            with patch("auroraview_maya.qt_utils.get_qt_binding", return_value=("PySide2", 5)):
+            with patch(
+                "auroraview.integration.qt.appearance.get_qt_binding", return_value=("PySide2", 5)
+            ):
                 self.assertIs(wrap_maya_widget(123, object), expected)
 
     def test_core_keyword_payloads_reach_qt_properties_and_methods(self):

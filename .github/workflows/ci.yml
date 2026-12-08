@@ -5,6 +5,11 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+    inputs:
+      core_ref:
+        description: Core revision providing the shared Qt and runtime APIs
+        required: false
+        default: main
 
 permissions:
   contents: read
@@ -28,13 +33,16 @@ jobs:
       UV_CACHE_DIR: ${{ github.workspace }}/.uv-cache
     steps:
       - uses: actions/checkout@v7
-      - name: Checkout pinned public Core contract source
+      - name: Checkout public Core feature source
         uses: actions/checkout@v7
         with:
           repository: try-auroraview/auroraview
-          ref: 7da726ca3b593808e707072a306cf314eda0346a
+          ref: ${{ inputs.core_ref || vars.AURORAVIEW_CORE_REF || '80345b8e9837446c36f7c12e8a7be1caa5150897' }}
           path: .core-source
           persist-credentials: false
+      - name: Record Core source identity
+        shell: bash
+        run: echo "AURORAVIEW_CORE_REV=$(git -C .core-source rev-parse HEAD)" >> "$GITHUB_ENV"
       - uses: actions/setup-python@v6
         with:
           python-version: ${{ matrix.python }}
@@ -81,7 +89,7 @@ jobs:
       - run: vx just lint format-check
 
   published-core:
-    name: Published Core (no Maya SDK), Python ${{ matrix.python }}
+    name: Published Core base host contract (no Maya SDK), Python ${{ matrix.python }}
     runs-on: windows-latest
     timeout-minutes: 15
     strategy:

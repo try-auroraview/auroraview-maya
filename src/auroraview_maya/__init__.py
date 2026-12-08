@@ -1,39 +1,18 @@
-# -*- coding: utf-8 -*-
-"""Opt-in Maya adapter. Importing this package never registers a backend."""
+"""Opt-in Maya integration with lazy optional UI capabilities."""
 
 from __future__ import annotations
 
+from importlib import import_module
+
+from .bootstrap import register
 from .dispatcher import MayaDispatcherBackend
-from .docking import (
-    DOCK_AREAS,
-    MayaWorkspaceDock,
-    close_all_docks,
-    close_dock,
-    dock_webview,
-    get_dock,
-    list_docks,
-)
-from .frontend import embed_frontend, show_frontend
 from .host import MayaHostAdapter
-from .hybrid import (
-    MayaHybridPanel,
-    QtObjectBridge,
-    embed_in_maya_control,
-    embed_in_widget,
-)
-from .qt_utils import (
-    find_maya_widget,
-    get_maya_main_window,
-    get_maya_theme_tokens,
-    get_qt_binding,
-    wrap_maya_widget,
-)
-from .scene_events import MayaScriptJobManager, maya_undo_chunk
 
 __all__ = [
     "DOCK_AREAS",
     "MayaDispatcherBackend",
     "MayaHostAdapter",
+    "MayaRuntime",
     "MayaHybridPanel",
     "MayaScriptJobManager",
     "MayaWorkspaceDock",
@@ -56,31 +35,35 @@ __all__ = [
     "wrap_maya_widget",
 ]
 
+_EXPORTS = {
+    "MayaRuntime": "runtime",
+    "DOCK_AREAS": "docking",
+    "MayaWorkspaceDock": "docking",
+    "close_all_docks": "docking",
+    "close_dock": "docking",
+    "dock_webview": "docking",
+    "get_dock": "docking",
+    "list_docks": "docking",
+    "embed_frontend": "frontend",
+    "show_frontend": "frontend",
+    "MayaHybridPanel": "hybrid",
+    "QtObjectBridge": "hybrid",
+    "embed_in_maya_control": "hybrid",
+    "embed_in_widget": "hybrid",
+    "find_maya_widget": "qt_utils",
+    "get_maya_main_window": "qt_utils",
+    "get_maya_theme_tokens": "qt_utils",
+    "get_qt_binding": "qt_utils",
+    "wrap_maya_widget": "qt_utils",
+    "MayaScriptJobManager": "scene_events",
+    "maya_undo_chunk": "scene_events",
+}
 
-def register() -> None:
-    """Select this implementation in AuroraView's existing registries.
 
-    The bundled implementation remains available through legacy imports.
-    Initialize builtins before replacing their Maya entries; otherwise the
-    first discovery call would restore the bundled backend over this one.
-    Repeated calls are safe. Other DCC registrations remain intact.
-    """
-    from auroraview.adapter import AdapterPriority, get_host_registry
-    from auroraview.utils.thread_dispatcher import registry
-    from auroraview.utils.thread_dispatcher.backends.maya import (
-        MayaDispatcherBackend as BundledMaya,
-    )
-
-    registry.list_dispatcher_backends()
-    for spec in (
-        BundledMaya,
-        "auroraview.utils.thread_dispatcher.backends.maya:MayaDispatcherBackend",
-        "auroraview_maya.dispatcher:MayaDispatcherBackend",
-    ):
-        while registry.unregister_dispatcher_backend(spec):
-            pass
-    registry.register_dispatcher_backend(
-        MayaDispatcherBackend, priority=registry.DispatcherPriority.MAYA, name="Maya"
-    )
-    hosts = get_host_registry()
-    hosts.register(MayaHostAdapter, priority=AdapterPriority.MAYA, name="maya")
+def __getattr__(name):
+    module = _EXPORTS.get(name)
+    if module is None:
+        raise AttributeError(name)
+    value = getattr(import_module("." + module, __name__), name)
+    globals()[name] = value
+    return value

@@ -53,7 +53,11 @@ def main():
             if name.startswith("auroraview_maya/") and name.endswith(".py"):
                 assert (site / name).read_bytes() == archive.read(name)
 
-    suite = unittest.defaultTestLoader.discover(str(root / "tests"))
+    # The released baseline certifies host/dispatcher compatibility. Shared Qt
+    # and runtime features have their own paired-Core gate until Core releases.
+    suite = unittest.TestSuite()
+    for pattern in ("test_dispatcher.py", "test_host_and_registration.py"):
+        suite.addTests(unittest.defaultTestLoader.discover(str(root / "tests"), pattern))
     result = unittest.TextTestRunner(verbosity=2).run(suite)
     accepted = result.testsRun > 0 and result.wasSuccessful() and not result.skipped
     print(
@@ -71,6 +75,8 @@ def main():
                 "errors": len(result.errors),
                 "skips": len(result.skipped),
                 "source_core_injection": False,
+                "scope": "base_host_and_dispatcher",
+                "shared_qt_runtime_acceptance": False,
                 "real_maya": False,
                 "native_bridge_acceptance": False,
             },

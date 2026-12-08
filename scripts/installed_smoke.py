@@ -94,7 +94,9 @@ def main():
         ],
         env=env,
     )
-    print("Installed wheel payload verified; pinned source Core; no runtime dependency acceptance")
+    print(
+        "Installed wheel payload verified; explicit feature Core; no released dependency acceptance"
+    )
 
 
 if __name__ == "__main__":

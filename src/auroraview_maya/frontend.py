@@ -6,11 +6,11 @@ from pathlib import Path
 from typing import Any, Callable, Dict, Mapping, Optional, Tuple
 from urllib.parse import quote
 
+from auroraview.integration.qt.widgets import embed_in_widget
 from auroraview.utils.file_protocol import get_auroraview_entry_url
 
-from .dispatcher import MayaDispatcherBackend
+from ._execution import create_runtime
 from .docking import MayaWorkspaceDock
-from .hybrid import embed_in_widget
 from .qt_utils import find_maya_widget
 
 
@@ -43,12 +43,17 @@ def _bindings(
 
 
 def _create_view(
-    parent: Any, options: Dict[str, Any], api: Any, bindings: Mapping[str, Callable[..., Any]]
+    parent: Any,
+    options: Dict[str, Any],
+    api: Any,
+    bindings: Mapping[str, Callable[..., Any]],
+    executor: Any,
 ) -> Any:
     from auroraview import QtWebView
 
     view = QtWebView(parent=parent, **options)
     try:
+        view.set_call_dispatcher(executor.submit)
         if api is not None:
             view.bind_api(api)
         for name, callback in bindings.items():
@@ -75,6 +80,7 @@ def show_frontend(
     retain: bool = False,
     debug: bool = False,
     on_close: Optional[Callable[[], Any]] = None,
+    executor: Any = None,
     **options: Any,
 ) -> MayaWorkspaceDock:
     """Show a built frontend or development URL in a native Maya dock.
@@ -93,6 +99,8 @@ def show_frontend(
     view_options.setdefault("width", initial_width)
     view_options.setdefault("height", initial_height)
 
+    runtime = executor if executor is not None else create_runtime()
+
     def mount() -> MayaWorkspaceDock:
         from . import register
 
@@ -106,11 +114,12 @@ def show_frontend(
             initial_height=initial_height,
             retain=retain,
             on_close=on_close,
-            widget_factory=lambda parent: _create_view(parent, view_options, api, calls),
+            widget_factory=lambda parent: _create_view(parent, view_options, api, calls, runtime),
+            executor=runtime,
         )
         return dock.show()
 
-    return MayaDispatcherBackend().run_sync(mount)
+    return runtime.call(mount)
 
 
 def embed_frontend(
@@ -122,6 +131,7 @@ def embed_frontend(
     api: Any = None,
     bindings: Optional[Mapping[str, Callable[..., Any]]] = None,
     debug: bool = False,
+    executor: Any = None,
     **options: Any,
 ) -> Any:
     """Embed an existing frontend in a QWidget or a named Maya control.
@@ -134,6 +144,8 @@ def embed_frontend(
     view_options = dict(options, **content)
     view_options["dev_tools"] = debug
 
+    runtime = executor if executor is not None else create_runtime()
+
     def mount() -> Any:
         from . import register
 
@@ -141,11 +153,11 @@ def embed_frontend(
         parent = find_maya_widget(target) if isinstance(target, str) else target
         if parent is None:
             raise LookupError("The target Maya control is unavailable.")
-        view = _create_view(parent, view_options, api, calls)
+        view = _create_view(parent, view_options, api, calls, runtime)
         try:
             return embed_in_widget(parent, webview=view)
         except Exception:
             view.close()
             raise
 
-    return MayaDispatcherBackend().run_sync(mount)
+    return runtime.call(mount)

@@ -1,4 +1,4 @@
-"""Run no-SDK contract checks against pinned public Core source."""
+"""Run no-SDK contracts against an explicit public Core feature checkout."""
 
 from __future__ import annotations
 
@@ -15,19 +15,24 @@ from pathlib import Path
 def bind_core(core):
     root = Path(__file__).resolve().parents[1]
     provenance = json.loads((root / "PROVENANCE.json").read_text(encoding="utf-8"))
-    for name, expected in provenance["source_files"].items():
-        data = (core / name).read_bytes()
-        if name == "LICENSE":
-            data = data.replace(b"\r\n", b"\n")
-        assert hashlib.sha256(data).hexdigest() == expected, name
-    original = (core / "python/auroraview/utils/thread_dispatcher/backends/maya.py").read_text(
-        encoding="utf-8"
+    license_bytes = (core / "LICENSE").read_bytes().replace(b"\r\n", b"\n")
+    assert hashlib.sha256(license_bytes).hexdigest() == provenance["source_files"]["LICENSE"]
+    # Extraction history stays immutable even as the source contract evolves.
+    original = (
+        (root / "src/auroraview_maya/dispatcher.py")
+        .read_text(encoding="utf-8")
+        .replace(
+            "from auroraview.utils.thread_dispatcher.base import ThreadDispatcherBackend",
+            "from ..base import ThreadDispatcherBackend",
+        )
     )
-    expected = original.replace(
-        "from ..base import ThreadDispatcherBackend",
-        "from auroraview.utils.thread_dispatcher.base import ThreadDispatcherBackend",
+    assert (
+        hashlib.sha256(original.encode()).hexdigest()
+        == provenance["source_files"]["python/auroraview/utils/thread_dispatcher/backends/maya.py"]
     )
-    assert (root / "src/auroraview_maya/dispatcher.py").read_text(encoding="utf-8") == expected
+    required = core / "python/auroraview/integration/qt/bridge.py"
+    if not required.is_file():
+        raise RuntimeError("Core feature checkout must provide shared Qt bindings and HostRuntime")
     sys.path.insert(0, str(core / "python"))
     return root
 
@@ -52,7 +57,7 @@ def main():
     os.environ["PYTHONPATH"] = os.pathsep.join(paths)
     os.environ["PYTHONDONTWRITEBYTECODE"] = "1"
     sys.dont_write_bytecode = True
-    print("Gate: pinned public Core source + mocked Maya scheduling; no native host acceptance")
+    print("Gate: explicit Core feature source + mocked Maya scheduling; no native host acceptance")
     print("Python runtime: " + sys.version.split()[0])
     suite = unittest.defaultTestLoader.discover(str(root / "tests"))
     result = unittest.TextTestRunner(verbosity=2).run(suite)
@@ -64,7 +69,8 @@ def main():
         "errors": len(result.errors),
         "skips": len(result.skipped),
         "installed_adapter": args.installed,
-        "source_core": json.loads((root / "PROVENANCE.json").read_text())["source_commit"],
+        "migration_base": json.loads((root / "PROVENANCE.json").read_text())["source_commit"],
+        "source_core": os.environ.get("AURORAVIEW_CORE_REV", "explicit-feature-checkout"),
         "real_maya": False,
         "native_webview": False,
         "published_core_dependency": False,

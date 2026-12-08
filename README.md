@@ -13,8 +13,7 @@ and `maya.utils` scheduling. It adds no runtime dependencies
 except Core and never vendors Qt, a renderer or a native wheel.
 
 The initial declared compatibility range is `auroraview>=0.5.11,<0.6.0`.
-Source checks pin the migration base from `PROVENANCE.json`; released-wheel
-compatibility is a separate acceptance gate. Version `0.0.0.dev0` reserves no
+Source checks use an explicit Core feature checkout and preserve the extraction identity in `PROVENANCE.json`. Released baseline wheels certify only the base host/dispatcher contract; shared Qt/runtime features require the corresponding Core release. Version `0.0.0.dev0` reserves no
 PyPI release and CI contains no publishing job.
 
 ## Explicit activation
@@ -86,6 +85,10 @@ See [examples/frontend_panel.py](examples/frontend_panel.py) for custom scene
 logic. Long computations and network requests should leave Maya's UI thread;
 dispatch scene changes back through `MayaDispatcherBackend`.
 
+## Runtime and resource ownership
+
+Generic Qt bridges and embedding live in Core. Maya retains its SDK adaptation, native dock ownership and scene subscriptions. The optional Rust runtime uses sidecarkit for process supervision and forwards named operations back to Maya's owner thread. See [runtime design and usage](docs/runtime.md) for the compatibility boundary, cleanup contract and explicit startup.
+
 ## Local checks
 
 Use an existing interpreter containing `hatchling` and `ruff`. Supply the Core
@@ -97,8 +100,8 @@ vx just package-check
 ```
 
 Recipes are portable and contain no developer machine paths. Build and install
-checks run without resolving runtime dependencies, then bind the pinned public
-Core source explicitly. CI installs development dependencies into its temporary
+checks run without resolving runtime dependencies, then bind the explicit public
+Core feature source. CI installs development dependencies into its temporary
 runner environment and uses the same recipes.
 
 ## Acceptance matrix
@@ -107,8 +110,8 @@ runner environment and uses the same recipes.
 | --- | --- | --- |
 | Source/no SDK | Python 3.7+, fake `maya.utils`, both import orders, host metadata, registration replacement | Source contract and scheduling behavior |
 | Frontend/no SDK | Source validation, UI-thread construction, API binding, native close/reopen, Qt RPC and scene-job cleanup | Regression coverage with mocked Maya/Qt; not native rendering acceptance |
-| Package/no SDK | Wheel + sdist metadata/license/payload and isolated installed-wheel tests | Packaging and installed code, using pinned source Core |
-| Released Core | Official Core 0.5.11 wheels on Windows, Python 3.7 and 3.12 | CI verifies public wheel hashes, installed adapter/native bytes and the mocked-SDK tests; other versions in the dependency range remain unverified |
+| Package/no SDK | Wheel + sdist metadata/license/payload and isolated installed-wheel tests | Packaging and installed code, using the paired Core feature source |
+| Released Core | Official Core 0.5.11 wheels on Windows, Python 3.7 and 3.12 | CI verifies public wheel hashes, installed adapter/native bytes and the base host/dispatcher tests; shared Qt/runtime acceptance and other versions in the dependency range remain unverified |
 | Real Maya | Maya versions, their Python/PySide versions, parent/dock ownership and owner thread | Required before release; not covered by mocks |
 | Native bridge | Real Qt/WebView JS return, close/restart, deadlines and late admission | Must use the exact public Core build; prior private joint tests are not a whole-ecosystem release gate |
 | Standalone | Same Core API outside Maya, including no-Qt shell | Core acceptance required; not exercised by this package |

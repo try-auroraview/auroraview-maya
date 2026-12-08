@@ -91,6 +91,7 @@ class FakeWidget:
         self.shown = False
         self.closed = False
         self.disposed = False
+        self.destroyed = FakeSignal()
         self._layout = FakeLayout()
 
     def layout(self):
@@ -119,8 +120,20 @@ class FakeWebView(FakeWidget):
     def bind_call(self, name: str, handler) -> None:
         self.calls[name] = handler
 
+    def is_method_bound(self, name: str) -> bool:
+        return name in self.calls
+
+    def unbind_call(self, name: str, handler=None) -> bool:
+        if name not in self.calls or (handler is not None and self.calls[name] is not handler):
+            return False
+        del self.calls[name]
+        return True
+
     def bind_api(self, api) -> None:
         self.bound_api = api
+
+    def set_call_dispatcher(self, dispatcher) -> None:
+        self.dispatcher = dispatcher
 
     def emit(self, event: str, payload) -> None:
         self.emitted.append((event, payload))

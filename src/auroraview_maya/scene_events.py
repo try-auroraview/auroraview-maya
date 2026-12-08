@@ -12,6 +12,10 @@ import logging
 from contextlib import contextmanager
 from typing import Any, Callable, Dict, Iterator, List, Optional, Set, Tuple
 
+from auroraview.runtime import on_host_thread as on_owner
+
+from ._execution import create_runtime
+
 logger = logging.getLogger(__name__)
 
 __all__ = ["MayaScriptJobManager", "maya_undo_chunk"]
@@ -28,6 +32,9 @@ def maya_undo_chunk(name: str = "AuroraViewAction") -> Iterator[None]:
     except ImportError:
         yield
         return
+
+    if not create_runtime().is_host_thread():
+        raise RuntimeError("The undo chunk body must execute on Maya's owner thread")
 
     opened = False
     try:
@@ -54,7 +61,9 @@ class MayaScriptJobManager:
     per event name so the WebView UI never floods Maya's main thread.
     """
 
-    def __init__(self, parent_control: Optional[str] = None) -> None:
+    def __init__(self, parent_control: Optional[str] = None, *, executor: Any = None) -> None:
+        self._executor = executor if executor is not None else create_runtime()
+        self._owns_executor = executor is None
         self._parent_control = parent_control
         self._job_ids: List[int] = []
         self._event_jobs: Dict[str, Tuple[int, bool]] = {}
@@ -72,6 +81,7 @@ class MayaScriptJobManager:
         """Whether this manager has been disposed."""
         return self._disposed
 
+    @on_owner
     def watch(
         self,
         event_name: str,
@@ -103,11 +113,10 @@ class MayaScriptJobManager:
                 return
             self._pending_events.add(event_name)
             try:
-                from maya import utils as maya_utils
-
-                maya_utils.executeDeferred(lambda: self._flush_event(event_name))
+                self._executor.submit(lambda: self._flush_event(event_name))
             except Exception:
-                self._flush_event(event_name)
+                self._pending_events.discard(event_name)
+                raise
 
         kwargs: Dict[str, Any] = {"event": [event_name, _handler]}
         if self._parent_control:
@@ -118,6 +127,7 @@ class MayaScriptJobManager:
         self._job_ids.append(job_id)
         return job_id
 
+    @on_owner
     def watch_scene_defaults(
         self,
         callback: Callable[[str], Any],
@@ -138,6 +148,7 @@ class MayaScriptJobManager:
             events.append("timeChanged")
         return [self.watch(evt, callback) for evt in events]
 
+    @on_owner
     def _flush_event(self, event_name: str) -> None:
         self._pending_events.discard(event_name)
         if not self._disposed:
@@ -152,6 +163,11 @@ class MayaScriptJobManager:
 
     def kill_all(self) -> int:
         """Kill all managed ``scriptJob`` instances and mark this manager disposed."""
+        if self._disposed:
+            return 0
+        return self._executor.call(self._kill_all)
+
+    def _kill_all(self) -> int:
         self._disposed = True
         self._pending_events.clear()
         self._callbacks.clear()
@@ -173,4 +189,6 @@ class MayaScriptJobManager:
             except Exception:
                 logger.debug("Failed to kill Maya scriptJob %s", job_id, exc_info=True)
         self._job_ids.clear()
+        if self._owns_executor:
+            self._executor.close()
         return killed

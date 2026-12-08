@@ -2,6 +2,7 @@ __pycache__/
 *.py[cod]
 .ruff_cache/
 .uv-cache/
+.venv/
 .install-env*/
 .test-env*/
 dist*/
