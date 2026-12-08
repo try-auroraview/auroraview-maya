@@ -37,7 +37,7 @@ jobs:
         uses: actions/checkout@v7
         with:
           repository: try-auroraview/auroraview
-          ref: ${{ inputs.core_ref || vars.AURORAVIEW_CORE_REF || '80345b8e9837446c36f7c12e8a7be1caa5150897' }}
+          ref: ${{ inputs.core_ref || vars.AURORAVIEW_CORE_REF || '85f072dd92d09a93321fadb144f09440e4ed05df' }}
           path: .core-source
           persist-credentials: false
       - name: Record Core source identity
