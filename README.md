@@ -62,7 +62,7 @@ dock = show_frontend(
 From the frontend, after the existing AuroraView bridge is ready:
 
 ```javascript
-const selection = await window.auroraview.api.selection();
+const selection = await window.auroraview.call("api.selection");
 const result = await window.auroraview.call("tools.ping");
 ```
 
@@ -85,6 +85,20 @@ its jobs. `maya_undo_chunk` groups multi-command changes into one undo step.
 See [examples/frontend_panel.py](examples/frontend_panel.py) for custom scene
 logic. Long computations and network requests should leave Maya's UI thread;
 dispatch scene changes back through `MayaDispatcherBackend`.
+
+The example defaults to the included [prebuilt frontend](examples/frontend/index.html):
+run `frontend_panel.show()` inside Maya, or pass your existing `dist` directory.
+It loads relative JavaScript modules and CSS and calls a read-only scene API plus
+an explicit custom binding. Direct `call("api.method")` also works before the
+optional JavaScript method proxies have been published after navigation.
+`dock_webview(..., frontend=...)` accepts the same local frontend source.
+
+For real-host acceptance, load [scripts/verify_maya_frontend.py](scripts/verify_maya_frontend.py)
+inside Maya, create `session = Session()`, and call `session.probe()` once the
+page is visible. A later `session.status()` must contain an `ok: true` report.
+Call `session.reopen()`, probe again, then `session.close()`; confirm the scene is
+unchanged and both the workspace control and adapter registry entry are removed.
+This native check is separate from the mocked CI gates below.
 
 ## Local checks
 

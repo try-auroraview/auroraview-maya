@@ -283,6 +283,7 @@ def dock_webview(
     control_name: str,
     title: str,
     *,
+    frontend: Any = None,
     url: Optional[str] = None,
     html: Optional[str] = None,
     area: str = "right",
@@ -300,8 +301,9 @@ def dock_webview(
     return show_frontend(
         control_name,
         title=title,
+        frontend=frontend,
         url=url,
-        html="" if url is None and html is None else html,
+        html="" if frontend is None and url is None and html is None else html,
         api=api,
         area=area,
         tab_to_control=tab_to_control,
