@@ -127,7 +127,7 @@ runner environment and uses the same recipes.
 | Package/no SDK | Wheel + sdist metadata/license/payload and isolated installed-wheel tests | Packaging and installed code, using the paired Core feature source |
 | Released Core | Official Core 0.5.11 wheels on Windows, Python 3.7 and 3.12 | CI verifies public wheel hashes, installed adapter/native bytes and the base host/dispatcher tests; shared Qt/runtime acceptance and other versions in the dependency range remain unverified |
 | Standalone Sync/Signal | Real Maya 2022/2025 containers, candidate wheel, pinned source Core, native Qt queued signals and Maya API callbacks | Gating host tests; no graphical WebView or interactive idle-loop claim |
-| Real Maya | Maya versions, their Python/PySide versions, parent/dock ownership and owner thread | Required before release; not covered by mocks |
+| Real Maya | Maya 2022.5.1 / Python 3.7.7 / PySide2 and Maya 2026.3.4 / Python 3.11.9 / PySide6 | Candidate Core 0.5.15 GUI acceptance passes; see [native acceptance](docs/native-acceptance.md). Published-wheel certification remains separate |
 | Native bridge | Real Qt/WebView JS return, close/restart, deadlines and late admission | Must use the exact public Core build; prior private joint tests are not a whole-ecosystem release gate |
 | Standalone | Same Core API outside Maya, including no-Qt shell | Core acceptance required; not exercised by this package |
 

@@ -1,14 +1,20 @@
 # Native acceptance
 
-Revalidated on 2026-12-09 on Windows with Maya 2026.3.4, its Python 3.11.9
-and PySide6 6.5.3. The host loaded paired candidate Core 0.5.15 Python code
-and native extension, plus the sidecarkit 0.3.0 C ABI/ctypes wheel
+Revalidated on 2026-12-09 in two real Windows GUI hosts (`batch=False`):
+
+| Maya | Bundled Python | Qt binding | Core native target |
+| --- | --- | --- | --- |
+| 2022.5.1 | 3.7.7 | PySide2 5.15.2 | CPython 3.7, without `abi3-py38` |
+| 2026.3.4 | 3.11.9 | PySide6 6.5.3 | Python 3.11 |
+
+Both hosts loaded paired candidate Core 0.5.15 Python code and native
+extensions, plus the same sidecarkit 0.3.0 C ABI/ctypes wheel
 (`py3-none-win_amd64`) from merged sidecarkit revision `b1ba7e0`.
 The runtime executable was rebuilt against that same sidecarkit source.
 This is candidate source/native integration evidence, not a newly published
 Core wheel or a complete Maya version matrix.
 
-The real host passed:
+Each real host passed:
 
 - Twenty worker requests, ten sidecar RPC requests and browser RPC executed
   on Maya's owner thread. A call after sidecar restart used that same thread.
@@ -39,6 +45,15 @@ Attach the checkout with package prefix `scripts.native_acceptance` and keep
 `reload_before=False` between probe phases. Use `reload` mode to update the
 probe while retaining fixture state; do not purge it during acceptance.
 
+For Maya 2022, build the Core native module against its bundled Python 3.7
+without `abi3-py38`. Specify the bundled Python37 standard library and the
+SDK directory containing `python37.lib`; Maya's SDK uses `lib`, whereas
+ordinary CPython layouts use `libs` under the interpreter prefix. A PyO3
+configuration derived from the bundled interpreter can select that library
+directory. Stage the matching native module with isolated Core Python source
+so another interpreter's extension cannot shadow it. The sidecarkit C ABI
+wheel itself is shared between both interpreter versions.
+
 1. Call `configure(core_source, dependencies)` once with the paired Core
    checkout and an isolated directory containing the native wheel and QtPy.
    Record `environment()` and `window_binding()` locally, including the actual
@@ -54,6 +69,7 @@ probe while retaining fixture state; do not purge it during acceptance.
 6. Call `finish()` after the workers complete. It asserts the results and
    releases the fixture's execution session.
 
-Keep raw screenshots, process identities and machine paths outside the tracked
-tree. Python 3.7.9 source and installed-wheel checks are separate from this
-Maya 2026 run; they do not certify a Python 3.7 Maya host.
+Keep raw screenshots, process identities, build configurations, binary hashes
+and machine paths outside the tracked tree. These GUI results cover only the
+host versions listed above. Source and installed-wheel checks, and standalone
+Sync/Signal CI, remain separate from graphical host acceptance.
