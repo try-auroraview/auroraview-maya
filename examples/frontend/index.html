@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Maya scene inspector</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./app.js"></script>
+</head>
+<body>
+  <main>
+    <p class="eyebrow">AURORAVIEW / MAYA</p>
+    <h1>Scene inspector</h1>
+    <p>Existing frontend, native host logic.</p>
+    <section aria-live="polite">
+      <span class="label">Selection</span>
+      <h2 id="summary">Connecting to Maya…</h2>
+      <ul id="selection"></ul>
+      <button id="refresh" type="button">Refresh selection</button>
+    </section>
+    <footer id="status">Waiting for the host bridge</footer>
+  </main>
+</body>
+</html>

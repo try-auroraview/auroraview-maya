@@ -21,11 +21,17 @@ class SceneAPI:
             return cmds.rename(selection[0], name)
 
 
-def show(frontend):
-    """Pass a built frontend directory or a local HTML file."""
+def summarize(count):
+    """Custom host logic exposed as an explicit named call."""
+    return "{} object{} selected".format(count, "" if count == 1 else "s")
+
+
+def show(frontend=None):
+    """Load the included frontend or pass an existing frontend build."""
     return show_frontend(
         "AuroraViewFrontend",
         title="Studio tools",
-        frontend=Path(frontend),
+        frontend=Path(frontend) if frontend is not None else Path(__file__).parent / "frontend",
         api=SceneAPI(),
+        bindings={"tools.summarize": summarize},
     )

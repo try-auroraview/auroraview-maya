@@ -12,7 +12,7 @@ from auroraview.utils.file_protocol import get_auroraview_entry_url
 from test_native_maya_capabilities import FakeMayaCmds, FakeSlider, FakeWebView, FakeWidget
 
 from auroraview_maya import embed_frontend, show_frontend
-from auroraview_maya.docking import close_all_docks, get_dock
+from auroraview_maya.docking import close_all_docks, dock_webview, get_dock
 from auroraview_maya.hybrid import QtObjectBridge
 from auroraview_maya.qt_utils import wrap_maya_widget
 from auroraview_maya.scene_events import MayaScriptJobManager
@@ -104,6 +104,11 @@ class FrontendTests(unittest.TestCase):
         self.assertEqual(view.options["url"], get_auroraview_entry_url())
         self.assertTrue(Path(view.options["asset_root"]).samefile(self.root))
         self.assertIn(view, self.container.layout().widgets)
+
+    def test_dock_webview_accepts_an_existing_frontend(self):
+        dock = dock_webview("FrontendTest", "Existing frontend", frontend=self.html)
+        self.assertEqual(dock.widget.options["url"], get_auroraview_entry_url("my%20panel.html"))
+        self.assertNotIn("html", dock.widget.options)
 
     def test_reopening_a_named_panel_disposes_its_previous_view(self):
         first = show_frontend("FrontendTest", html="<p>First</p>")
