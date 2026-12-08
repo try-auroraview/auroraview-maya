@@ -1,0 +1,84 @@
+name: Maya standalone Sync and Signal
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  candidate:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 10
+    env:
+      AURORAVIEW_CORE_SOURCE: unused-for-build
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+      - uses: loonghao/vx@vx-v0.9.33
+        with:
+          version: '0.9.33'
+          cache: false
+      - name: Build the candidate wheel and stage pure Python test dependencies
+        shell: bash
+        run: |
+          export AURORAVIEW_TEST_PYTHON="$(python -c 'import sys; print(sys.executable)')"
+          vx uv@0.12.7 pip install --python "$AURORAVIEW_TEST_PYTHON" hatchling
+          vx just build
+          vx uv@0.12.7 pip install --target host-deps 'typing_extensions==4.7.1'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: maya-host-candidate
+          path: |
+            dist/*.whl
+            host-deps/
+
+  mayapy:
+    name: Real Maya ${{ matrix.maya }} Sync and Signal
+    needs: candidate
+    runs-on: ubuntu-22.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - maya: '2022'
+            image: tahv/mayapy:2022@sha256:7196abab0269e3ae4b0508d89b8c43b14a21fc7670c61cdac11dd0cbaaa89d32
+          - maya: '2025'
+            image: tahv/mayapy:2025@sha256:48e4d282088c5e79428e97918b2a672840a7d2744ca1a618a6321b180fda45b7
+    container:
+      image: ${{ matrix.image }}
+    env:
+      AURORAVIEW_CORE_SOURCE: ${{ github.workspace }}/.core-source
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7
+        with:
+          repository: try-auroraview/auroraview
+          ref: 08a18735741cd83d8e23d522a78e2c70a67d7b97
+          path: .core-source
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: maya-host-candidate
+      - uses: loonghao/vx@vx-v0.9.33
+        with:
+          version: '0.9.33'
+          cache: false
+      - name: Run the real host against the candidate wheel
+        run: >-
+          vx just native-check /usr/autodesk/maya/bin/mayapy
+          --wheel dist/*.whl
+          --dependencies host-deps --maya-version ${{ matrix.maya }}
+          --report native-host-result.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: maya-${{ matrix.maya }}-host-result
+          path: native-host-result.json
+          if-no-files-found: error

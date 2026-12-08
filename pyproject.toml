@@ -31,7 +31,7 @@ packages = ["src/auroraview_maya"]
 [tool.hatch.build.targets.sdist]
 only-include = [
   "src", "tests", "scripts", "examples", "migration", "README.md", "LICENSE", "AGENTS.md",
-  "PROVENANCE.json", "pyproject.toml", "justfile", "vx.toml", ".github/workflows/ci.yml",
+  "PROVENANCE.json", "pyproject.toml", "justfile", "vx.toml", ".github/workflows",
 ]
 
 [tool.ruff]
