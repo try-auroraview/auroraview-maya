@@ -78,7 +78,7 @@ class FrontendTests(unittest.TestCase):
             "FrontendTest", frontend=self.html, api=api, bindings={"tools.apply": callback}
         )
         self.assertEqual(dock.widget.options["url"], get_auroraview_entry_url("my%20panel.html"))
-        self.assertEqual(dock.widget.options["asset_root"], str(self.root))
+        self.assertTrue(Path(dock.widget.options["asset_root"]).samefile(self.root))
         self.assertIs(dock.widget.bound_api, api)
         self.assertEqual(dock.widget.calls["tools.apply"](2), 3)
         self.assertTrue(dock.widget.shown)
@@ -88,7 +88,7 @@ class FrontendTests(unittest.TestCase):
         (self.root / "index.html").write_text("<div>Panel</div>", encoding="utf-8")
         view = embed_frontend("NativeControl", frontend=self.root)
         self.assertEqual(view.options["url"], get_auroraview_entry_url())
-        self.assertEqual(view.options["asset_root"], str(self.root))
+        self.assertTrue(Path(view.options["asset_root"]).samefile(self.root))
         self.assertIn(view, self.container.layout().widgets)
 
     def test_reopening_a_named_panel_disposes_its_previous_view(self):
