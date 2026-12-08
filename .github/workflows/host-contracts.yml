@@ -51,10 +51,8 @@ jobs:
             image: tahv/mayapy:2022@sha256:7196abab0269e3ae4b0508d89b8c43b14a21fc7670c61cdac11dd0cbaaa89d32
           - maya: '2025'
             image: tahv/mayapy:2025@sha256:48e4d282088c5e79428e97918b2a672840a7d2744ca1a618a6321b180fda45b7
-    container:
-      image: ${{ matrix.image }}
     env:
-      AURORAVIEW_CORE_SOURCE: ${{ github.workspace }}/.core-source
+      AURORAVIEW_CORE_SOURCE: .core-source
     steps:
       - uses: actions/checkout@v7
       - uses: actions/checkout@v7
@@ -72,7 +70,7 @@ jobs:
           cache: false
       - name: Run the real host against the candidate wheel
         run: >-
-          vx just native-check /usr/autodesk/maya/bin/mayapy
+          vx just native-container '${{ matrix.image }}'
           --wheel dist/*.whl
           --dependencies host-deps --maya-version ${{ matrix.maya }}
           --report native-host-result.json

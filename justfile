@@ -31,6 +31,9 @@ package-check: build artifact-check install-smoke
 native-check mayapy *ARGS:
     vx python scripts/run_mayapy.py --mayapy "{{mayapy}}" --core "{{core}}" {{ARGS}}
 
+native-container image *ARGS:
+    vx python scripts/run_mayapy.py --docker-image "{{image}}" --core "{{core}}" {{ARGS}}
+
 # Requires a fresh environment containing the public Core and candidate wheels.
 published-check core-wheel core-sha256:
     vx --no-auto-install --cache-mode offline uv@0.12.7 run --no-project --python "{{python}}" python -I scripts/published_smoke.py --dist "{{dist}}" --core-wheel "{{core-wheel}}" --core-sha256 "{{core-sha256}}"
