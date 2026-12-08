@@ -9,10 +9,10 @@ test:
     vx --no-auto-install --cache-mode offline uv@0.12.7 run --no-project --python "{{python}}" scripts/run_tests.py --core "{{core}}"
 
 lint:
-    vx --no-auto-install --cache-mode offline uv@0.12.7 run --no-project --python "{{python}}" -m ruff check src tests scripts
+    vx --no-auto-install --cache-mode offline uv@0.12.7 run --no-project --python "{{python}}" -m ruff check src tests scripts examples
 
 format-check:
-    vx --no-auto-install --cache-mode offline uv@0.12.7 run --no-project --python "{{python}}" -m ruff format --check src tests scripts
+    vx --no-auto-install --cache-mode offline uv@0.12.7 run --no-project --python "{{python}}" -m ruff format --check src tests scripts examples
 
 check: lint format-check test
 
@@ -32,5 +32,5 @@ published-check core-wheel core-sha256:
     vx --no-auto-install --cache-mode offline uv@0.12.7 run --no-project --python "{{python}}" python -I scripts/published_smoke.py --dist "{{dist}}" --core-wheel "{{core-wheel}}" --core-sha256 "{{core-sha256}}"
 
 format:
-    vx --no-auto-install --cache-mode offline uv@0.12.7 run --no-project --python "{{python}}" -m ruff format src tests scripts
-    vx --no-auto-install --cache-mode offline uv@0.12.7 run --no-project --python "{{python}}" -m ruff check --fix src tests scripts
+    vx --no-auto-install --cache-mode offline uv@0.12.7 run --no-project --python "{{python}}" -m ruff format src tests scripts examples
+    vx --no-auto-install --cache-mode offline uv@0.12.7 run --no-project --python "{{python}}" -m ruff check --fix src tests scripts examples

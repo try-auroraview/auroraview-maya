@@ -38,7 +38,7 @@ def main():
     parser.add_argument("--installed", action="store_true")
     args = parser.parse_args()
     root = bind_core(args.core.resolve())
-    for directory in ("src", "tests", "scripts"):
+    for directory in ("src", "tests", "scripts", "examples"):
         for path in sorted((root / directory).rglob("*.py")):
             source = path.read_text(encoding="utf-8")
             if sys.version_info >= (3, 8):

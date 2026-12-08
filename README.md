@@ -8,7 +8,8 @@ This first migration batch is a development candidate, not a published release.
 
 `auroraview` owns RFC0019 `HostAdapter`, `Registry`, `RenderBackend`, the Qt host,
 WebView bridge and thread-dispatch contract. This package owns Maya discovery,
-version metadata and `maya.utils` scheduling. It adds no runtime dependencies
+version metadata, native docking, Qt object integration, scene subscriptions
+and `maya.utils` scheduling. It adds no runtime dependencies
 except Core and never vendors Qt, a renderer or a native wheel.
 
 The initial declared compatibility range is `auroraview>=0.5.11,<0.6.0`.
@@ -35,6 +36,56 @@ Other DCC registrations remain intact. The bundled implementations and legacy
 Core imports remain available during this first opt-in stage; canonical and
 legacy classes are intentionally distinct before a later compatibility facade.
 
+## Render an existing frontend
+
+Run inside Maya after installing this package and `auroraview[qt]`. Supply a
+built frontend directory with `index.html`, a single HTML file, a development
+URL, or inline HTML. Exactly one source is required.
+
+```python
+from auroraview_maya import show_frontend
+
+class SceneAPI:
+    def selection(self):
+        from maya import cmds
+        return cmds.ls(selection=True, long=True) or []
+
+dock = show_frontend(
+    "StudioTools",
+    frontend="path/to/frontend/dist",
+    title="Studio tools",
+    api=SceneAPI(),
+    bindings={"tools.ping": lambda: {"ok": True}},
+)
+```
+
+From the frontend, after the existing AuroraView bridge is ready:
+
+```javascript
+const selection = await window.auroraview.api.selection();
+const result = await window.auroraview.call("tools.ping");
+```
+
+`show_frontend` registers the adapter and creates/binds the view on Maya's UI
+thread. It uses Core's asset-root protocol for local HTML, including relative
+assets and escaped filenames. Use a relative frontend base (for Vite, `base:
+"./"`) and hash routing for a bundled SPA. No local HTTP server is required.
+For development, replace `frontend=...` with `url="http://localhost:5173"`.
+
+Use `embed_frontend(existing_widget_or_control_name, frontend=..., api=...)`
+for an existing Qt layout. Both helpers return the real Core view or native
+dock, so `dock.widget.emit("scene.changed", payload)` and `dock.close()` keep
+their normal meaning. Reopening the same control name closes the previous
+view. Native close and failed mounting release resources. Maya owns the event
+loop; these helpers do not create a QApplication or run a second loop.
+
+`QtObjectBridge` exposes explicitly selected Qt properties/methods/signals.
+`MayaScriptJobManager` coalesces scene events; dispose it in `on_close` to remove
+its jobs. `maya_undo_chunk` groups multi-command changes into one undo step.
+See [examples/frontend_panel.py](examples/frontend_panel.py) for custom scene
+logic. Long computations and network requests should leave Maya's UI thread;
+dispatch scene changes back through `MayaDispatcherBackend`.
+
 ## Local checks
 
 Use an existing interpreter containing `hatchling` and `ruff`. Supply the Core
@@ -55,6 +106,7 @@ runner environment and uses the same recipes.
 | Gate | Coverage | Meaning |
 | --- | --- | --- |
 | Source/no SDK | Python 3.7+, fake `maya.utils`, both import orders, host metadata, registration replacement | Source contract and scheduling behavior |
+| Frontend/no SDK | Source validation, UI-thread construction, API binding, native close/reopen, Qt RPC and scene-job cleanup | Regression coverage with mocked Maya/Qt; not native rendering acceptance |
 | Package/no SDK | Wheel + sdist metadata/license/payload and isolated installed-wheel tests | Packaging and installed code, using pinned source Core |
 | Released Core | Official Core 0.5.11 wheels on Windows, Python 3.7 and 3.12 | CI verifies public wheel hashes, installed adapter/native bytes and the mocked-SDK tests; other versions in the dependency range remain unverified |
 | Real Maya | Maya versions, their Python/PySide versions, parent/dock ownership and owner thread | Required before release; not covered by mocks |
