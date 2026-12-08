@@ -300,7 +300,7 @@ def start_sidecar(executable: str) -> Dict[str, Any]:
 
 
 def sidecarkit_probe(test_source: str) -> Dict[str, Any]:
-    """Run the built Python extension's tests inside this Maya interpreter."""
+    """Run the packaged native binding tests inside this Maya interpreter."""
     import io
     import unittest
 
@@ -373,7 +373,8 @@ def finish() -> Dict[str, Any]:
     assert sidecar["done"] and not sidecar["errors"] and sidecar["same_host"], sidecar
     assert sidecar["first_pid"] != sidecar["restarted_pid"], sidecar
     assert sidecar["execution_closed"] and sidecar["endpoint_closed"], sidecar
-    assert _state["python_extension"]["passed"]
+    binding_tests = _state["python_extension"]
+    assert binding_tests["passed"] and binding_tests["tests"] > 0, binding_tests
     _state["_panel_runtime"].close()
     report = {
         "accepted": True,
@@ -387,7 +388,7 @@ def finish() -> Dict[str, Any]:
         "worker_close": True,
         "borrowed_widget_restored": True,
         "sidecar_restart": True,
-        "sidecarkit_native_tests": 5,
+        "sidecarkit_native_tests": binding_tests["tests"],
     }
     _state["result"] = report
     return report
