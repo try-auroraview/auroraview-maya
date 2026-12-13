@@ -64,6 +64,40 @@ def _create_view(
     return view
 
 
+def create_frontend(
+    *,
+    parent: Any,
+    frontend: Any = None,
+    url: Optional[str] = None,
+    html: Optional[str] = None,
+    api: Any = None,
+    bindings: Optional[Mapping[str, Callable[..., Any]]] = None,
+    debug: bool = False,
+    executor: Any = None,
+    **options: Any,
+) -> Any:
+    """Return an unshown Core QtWebView owned by an existing Maya widget.
+
+    Use this when the caller must connect navigation or disposal signals before
+    first show. The caller owns layout insertion, showing and closing the child.
+    No workspace control, top-level window or additional event loop is created.
+    """
+    if parent is None or isinstance(parent, str):
+        raise ValueError("parent must be an existing Maya QWidget.")
+    calls = _bindings(bindings)
+    view_options = dict(options, **_content(frontend, url, html))
+    view_options["dev_tools"] = debug
+    runtime = executor if executor is not None else create_runtime()
+
+    def create() -> Any:
+        from . import register
+
+        register()
+        return _create_view(parent, view_options, api, calls, runtime)
+
+    return runtime.call(create)
+
+
 def show_frontend(
     control_name: str,
     *,

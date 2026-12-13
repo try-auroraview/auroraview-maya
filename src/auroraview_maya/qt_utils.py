@@ -45,14 +45,14 @@ def get_maya_theme_tokens(widget: Any = None) -> Any:
 
 
 @_on_maya_thread
-def get_maya_main_window() -> Any:
-    """Return Autodesk Maya's main window as a ``QWidget``."""
+def get_maya_main_window(base_type: Any = None) -> Any:
+    """Wrap Maya's main window as a QWidget or a requested Qt base such as QMainWindow."""
     from maya import OpenMayaUI as omui
 
     ptr = omui.MQtUtil.mainWindow()
-    if ptr is None:
+    if not ptr:
         raise RuntimeError("Maya main window is not available (headless or uninitialized UI).")
-    return wrap_maya_widget(int(ptr))
+    return wrap_maya_widget(int(ptr), base_type=base_type)
 
 
 @_on_maya_thread

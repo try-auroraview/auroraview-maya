@@ -11,7 +11,7 @@ from unittest.mock import patch
 from auroraview.utils.file_protocol import get_auroraview_entry_url
 from test_native_maya_capabilities import FakeMayaCmds, FakeSlider, FakeWebView, FakeWidget
 
-from auroraview_maya import embed_frontend, show_frontend
+from auroraview_maya import create_frontend, embed_frontend, show_frontend
 from auroraview_maya.docking import close_all_docks, dock_webview, get_dock
 from auroraview_maya.hybrid import QtObjectBridge
 from auroraview_maya.qt_utils import wrap_maya_widget
@@ -89,6 +89,64 @@ class FrontendTests(unittest.TestCase):
         self.assertEqual(dock.widget.calls["tools.apply"](2), 3)
         self.assertTrue(dock.widget.shown)
         self.register.assert_called_once()
+
+    def test_create_frontend_returns_an_unshown_child_on_the_maya_executor(self):
+        (self.root / "index.html").write_text("<div>Panel</div>", encoding="utf-8")
+        runtime = self.runtime_type()
+        view = create_frontend(
+            parent=self.container,
+            frontend=self.root,
+            embed_mode="child",
+            context_menu=False,
+            allow_file_protocol=False,
+            capture_file_drop=False,
+            allow_new_window=False,
+            executor=runtime,
+        )
+        self.register.assert_called_once_with()
+        self.assertFalse(view.shown)
+        self.assertIs(view.dispatcher.__self__, runtime)
+        self.assertIs(view.options["parent"], self.container)
+        self.assertEqual(view.options["url"], get_auroraview_entry_url())
+        self.assertTrue(Path(view.options["asset_root"]).samefile(self.root))
+        self.assertEqual(view.options["embed_mode"], "child")
+        for name in (
+            "dev_tools",
+            "context_menu",
+            "capture_file_drop",
+            "allow_file_protocol",
+            "allow_new_window",
+        ):
+            self.assertFalse(view.options[name])
+        view.close()
+        self.assertTrue(view.closed)
+
+    def test_create_frontend_rejects_invalid_inputs_before_registration(self):
+        for parent in (None, "namedControl"):
+            with self.assertRaises(ValueError):
+                create_frontend(parent=parent, html="<p>child</p>")
+        with self.assertRaises(ValueError):
+            create_frontend(parent=self.container, frontend=self.html, html="<p>child</p>")
+        self.register.assert_not_called()
+
+    def test_main_window_can_be_wrapped_as_a_dock_owner(self):
+        import maya
+
+        from auroraview_maya import get_maya_main_window
+
+        class MainWindow:
+            pass
+
+        ui = types.SimpleNamespace(MQtUtil=types.SimpleNamespace(mainWindow=lambda: 211))
+        with patch.object(maya, "OpenMayaUI", ui, create=True), patch(
+            "auroraview_maya.qt_utils.create_runtime", self.runtime_type
+        ), patch("auroraview_maya.qt_utils.wrap_maya_widget") as wrap:
+            self.assertIs(get_maya_main_window(MainWindow), wrap.return_value)
+            wrap.assert_called_once_with(211, base_type=MainWindow)
+            ui.MQtUtil.mainWindow = lambda: 0
+            with self.assertRaises(RuntimeError):
+                get_maya_main_window(MainWindow)
+            wrap.assert_called_once()
 
     def test_multiple_panels_can_share_an_explicit_runtime(self):
         runtime = self.runtime_type()

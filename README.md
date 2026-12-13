@@ -71,6 +71,12 @@ assets and escaped filenames. Use a relative frontend base (for Vite, `base:
 "./"`) and hash routing for a bundled SPA. No local HTTP server is required.
 For development, replace `frontend=...` with `url="http://localhost:5173"`.
 
+Use `create_frontend(parent=widget, frontend=path)` to prepare a child for a
+layout owned by an existing tool. It registers the adapter on the Maya thread
+and returns an unshown QtWebView. Connect navigation signals first, then add
+the view to your layout and show it. Close it with its owning tool. To obtain a
+typed owner for native docking, call `get_maya_main_window(QtWidgets.QMainWindow)`.
+
 Use `embed_frontend(existing_widget_or_control_name, frontend=..., api=...)`
 for an existing Qt layout. Both helpers return the real Core view or native
 dock, so `dock.widget.emit("scene.changed", payload)` and `dock.close()` keep
