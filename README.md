@@ -1,14 +1,12 @@
 # AuroraView Maya
 
-**Breaking change.** This branch uses the public host package API from
-[Core #603](https://github.com/try-auroraview/auroraview/pull/603).
-The package targets the next Core patch release, 0.5.24. Until a compatible
-wheel ships, use the pinned Core source for development and verification.
-Core 0.5.23 and earlier lack this API.
+**Breaking change.** This branch uses the public host package API introduced
+by [Core #603](https://github.com/try-auroraview/auroraview/pull/603) and
+requires `auroraview>=0.5.24,<0.6.0`. Core 0.5.23 and earlier lack this API.
 
 An independently maintained Maya host adapter and thread dispatcher, extracted
 from the public AuroraView repository with relevant Git history preserved.
-This first migration batch is a development candidate, not a published release.
+This is a development candidate, not a published release.
 
 ## Dependency boundary
 
@@ -18,9 +16,9 @@ version metadata, native docking, Qt object integration, scene subscriptions
 and `maya.utils` scheduling. It adds no runtime dependencies
 except Core and never vendors Qt, a renderer or a native wheel.
 
-This development candidate requires `auroraview>=0.5.24,<0.6.0`.
-Source checks use the pinned Core revision. `PROVENANCE.json` retains the
-original extraction identity.
+Source checks use the pinned Core revision; the released dependency gate uses
+the official Core 0.5.24 wheel. `PROVENANCE.json` retains the original
+extraction identity.
 
 ## Explicit activation
 
@@ -134,7 +132,7 @@ runner environment and uses the same recipes.
 | Source/no SDK | Python 3.7+, fake `maya.utils`, both import orders, host metadata, registration replacement | Source contract and scheduling behavior |
 | Frontend/no SDK | Source validation, UI-thread construction, API binding, native close/reopen, Qt RPC and scene-job cleanup | Regression coverage with mocked Maya/Qt; not native rendering acceptance |
 | Package/no SDK | Wheel + sdist metadata/license/payload and isolated installed-wheel tests | Packaging and installed code, using the paired Core feature source |
-| Released Core | Windows, Python 3.7 and 3.12 | Until Core 0.5.24 ships, PRs verify rejection of Core 0.5.23. The compatible wheel gate checks hashes, imports and public APIs. |
+| Released Core | Official Core 0.5.24 wheels on Windows, Python 3.7 and 3.12 | CI verifies public wheel hashes, installed adapter/native bytes and the host/dispatcher contract tests; shared Qt/runtime acceptance remains on the paired feature-source gate. |
 | Standalone Sync/Signal | Real Maya 2022/2025 containers, candidate wheel, pinned source Core, native Qt queued signals and Maya API callbacks | Gating host tests; no graphical WebView or interactive idle-loop claim |
 | Real Maya | Maya 2022.5.1 / Python 3.7.7 / PySide2 and Maya 2026.3.4 / Python 3.11.9 / PySide6 | Candidate Core 0.5.15 GUI acceptance passes; see [native acceptance](docs/native-acceptance.md). Published-wheel certification remains separate |
 | Native bridge | Real Qt/WebView JS return, close/restart, deadlines and late admission | Must use the exact public Core build; prior private joint tests are not a whole-ecosystem release gate |
@@ -150,7 +148,7 @@ WebView rendering remain separate GUI acceptance checks.
 Run the same native checks locally with a supplied mayapy executable:
 
 ```sh
-vx just native-check /path/to/mayapy --wheel dist/auroraview_maya-0.0.0.dev1-py3-none-any.whl --maya-version 2025 --report native-host-result.json
+vx just native-check /path/to/mayapy --wheel dist/auroraview_maya-0.0.0.dev0-py3-none-any.whl --maya-version 2025 --report native-host-result.json
 ```
 
 The released-Core job uses a fresh environment and an isolated interpreter,
