@@ -20,14 +20,16 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: '3.11'
-      - uses: loonghao/vx@vx-v0.9.33
+      - uses: vx-org/vx@b642d13c7df30fba2f90bb4b3a71b880553e9dab # v0.9.40
         with:
-          version: '0.9.33'
+          version: '0.9.40'
+          github-token: ${{ github.token }}
           cache: false
       - name: Build the candidate wheel and stage pure Python test dependencies
         shell: bash
         run: |
-          export AURORAVIEW_TEST_PYTHON="$(python -c 'import sys; print(sys.executable)')"
+          AURORAVIEW_TEST_PYTHON="$(python -c 'import sys; print(sys.executable)')"
+          export AURORAVIEW_TEST_PYTHON
           vx uv@0.12.7 pip install --python "$AURORAVIEW_TEST_PYTHON" hatchling
           vx just build
           vx uv@0.12.7 pip install --target host-deps 'typing_extensions==4.7.1'
@@ -58,15 +60,16 @@ jobs:
       - uses: actions/checkout@v7
         with:
           repository: try-auroraview/auroraview
-          ref: 169d3d0455bbb3e89af15cfde8065b375ad65390
+          ref: 544325a67e72e1f2b359eb8ff4ceff0483ec9dc5
           path: .core-source
           persist-credentials: false
       - uses: actions/download-artifact@v4
         with:
           name: maya-host-candidate
-      - uses: loonghao/vx@vx-v0.9.33
+      - uses: vx-org/vx@b642d13c7df30fba2f90bb4b3a71b880553e9dab # v0.9.40
         with:
-          version: '0.9.33'
+          version: '0.9.40'
+          github-token: ${{ github.token }}
           cache: false
       - name: Run the real host against the candidate wheel
         run: >-

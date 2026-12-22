@@ -5,8 +5,6 @@ from __future__ import annotations
 from importlib import import_module
 
 from .bootstrap import register
-from .dispatcher import MayaDispatcherBackend
-from .host import MayaHostAdapter
 
 __all__ = [
     "DOCK_AREAS",
@@ -37,6 +35,8 @@ __all__ = [
 ]
 
 _EXPORTS = {
+    "MayaDispatcherBackend": "dispatcher",
+    "MayaHostAdapter": "host",
     "MayaRuntime": "runtime",
     "DOCK_AREAS": "docking",
     "MayaWorkspaceDock": "docking",

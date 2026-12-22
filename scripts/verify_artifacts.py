@@ -18,8 +18,8 @@ def check_metadata(data):
     dependencies = metadata.get_all("Requires-Dist", [])
     assert len(dependencies) == 1
     assert dependencies[0].replace(" ", "") in (
-        "auroraview>=0.5.11,<0.6.0",
-        "auroraview<0.6.0,>=0.5.11",
+        "auroraview>=0.5.24,<0.6.0",
+        "auroraview<0.6.0,>=0.5.24",
     )
     return {"version": metadata["Version"], "requires_dist": dependencies}
 

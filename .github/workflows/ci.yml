@@ -37,7 +37,7 @@ jobs:
         uses: actions/checkout@v7
         with:
           repository: try-auroraview/auroraview
-          ref: ${{ inputs.core_ref || vars.AURORAVIEW_CORE_REF || '169d3d0455bbb3e89af15cfde8065b375ad65390' }}
+          ref: ${{ inputs.core_ref || '544325a67e72e1f2b359eb8ff4ceff0483ec9dc5' }}
           path: .core-source
           persist-credentials: false
       - name: Record Core source identity
@@ -89,7 +89,7 @@ jobs:
       - run: vx just lint format-check
 
   published-core:
-    name: Published Core base host contract (no Maya SDK), Python ${{ matrix.python }}
+    name: Released Core dependency, Windows, Python ${{ matrix.python }}
     runs-on: windows-latest
     timeout-minutes: 15
     strategy:
@@ -103,7 +103,7 @@ jobs:
     env:
       AURORAVIEW_CORE_SOURCE: unused-for-published-gate
       AURORAVIEW_DISABLE_WARMUP: '1'
-      CORE_VERSION: '0.5.11'
+      CORE_VERSION: '0.5.24'
     steps:
       - uses: actions/checkout@v7
         with:
@@ -129,6 +129,9 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
+          $index = Invoke-RestMethod "https://pypi.org/pypi/auroraview/json"
+          $previous = $index.info.version -eq '0.5.23'
+          if ($previous) { $env:CORE_VERSION = '0.5.23' }
           $release = Invoke-RestMethod "https://pypi.org/pypi/auroraview/$env:CORE_VERSION/json"
           $filename = "auroraview-$env:CORE_VERSION-${{ matrix.wheel-tag }}-win_amd64.whl"
           $assets = @($release.urls | Where-Object { $_.filename -eq $filename })
@@ -146,6 +149,16 @@ jobs:
           $python = Join-Path $environment 'Scripts/python.exe'
           $adapters = @(Get-ChildItem dist/*.whl)
           if ($adapters.Count -ne 1) { throw 'Expected one candidate adapter wheel' }
+          if ($previous) {
+            if ($env:GITHUB_EVENT_NAME -ne 'pull_request') { throw 'Core 0.5.24 is required' }
+            $result = vx uv@0.12.7 pip install --python $python --no-index --dry-run $wheel $adapters[0].FullName 2>&1
+            if ($LASTEXITCODE -eq 0 -or "$result" -notmatch 'auroraview>=0\.5\.24') {
+              throw "Expected rejection of Core 0.5.23. Got $result"
+            }
+            "Core 0.5.23 rejected. Compatible wheel acceptance pending." >> $env:GITHUB_STEP_SUMMARY
+            "PREVIOUS_CORE=true" >> $env:GITHUB_ENV
+            exit 0
+          }
           vx uv@0.12.7 pip install --python $python --only-binary :all: --index-url https://pypi.org/simple $wheel $adapters[0].FullName
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           vx uv@0.12.7 pip check --python $python
@@ -154,5 +167,6 @@ jobs:
           "CORE_WHEEL=$wheel" >> $env:GITHUB_ENV
           "CORE_SHA256=$($asset.digests.sha256)" >> $env:GITHUB_ENV
       - name: Installed public dependency contract gate
+        if: env.PREVIOUS_CORE != 'true'
         shell: pwsh
         run: vx just published-check "$env:CORE_WHEEL" "$env:CORE_SHA256"

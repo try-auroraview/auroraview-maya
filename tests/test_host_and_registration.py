@@ -9,7 +9,15 @@ import types
 import unittest
 from unittest.mock import patch
 
-from auroraview.adapter import EmbedMode, Feature, ThreadModel, UiFramework, get_host_registry
+from auroraview.adapter import (
+    EmbedMode,
+    Feature,
+    RegistrationConflict,
+    ThreadModel,
+    UiFramework,
+    get_host_package,
+    get_host_registry,
+)
 from auroraview.adapter.hosts import MayaHostAdapter as BundledHost
 from auroraview.utils.thread_dispatcher import registry
 from auroraview.utils.thread_dispatcher.backends.maya import MayaDispatcherBackend as BundledMaya
@@ -88,12 +96,34 @@ class RegistrationTests(unittest.TestCase):
         self.addCleanup(get_host_registry().clear)
 
     def assert_owned_slot(self):
-        maya = [entry for entry in registry.list_dispatcher_backends() if entry[1] == "Maya"]
-        self.assertEqual(len(maya), 1)
+        pair = get_host_package("maya")
+        self.assertIs(pair.host.spec, MayaHostAdapter)
+        self.assertIs(pair.dispatcher.spec, MayaDispatcherBackend)
+        self.assertEqual(pair.host.priority, registry.DispatcherPriority.MAYA)
+        self.assertEqual(pair.dispatcher.priority, pair.host.priority)
+        self.assertEqual(pair.dispatcher.name, "Maya")
         self.assertIs(type(registry.get_dispatcher_backend()), MayaDispatcherBackend)
-        hosts = get_host_registry()
-        self.assertEqual(hosts.names().count("maya"), 1)
-        self.assertIs(type(hosts.detect(env_override="maya").value), MayaHostAdapter)
+        self.assertIs(type(get_host_registry().detect("maya").value), MayaHostAdapter)
+
+    def test_registration_uses_public_metadata_without_sdk_discovery(self):
+        with patch.object(registry, "list_dispatcher_backends", side_effect=AssertionError):
+            with patch.object(MayaDispatcherBackend, "is_available") as probe:
+                register()
+                before = get_host_package("maya")
+                register()
+                self.assertEqual(get_host_package("maya"), before)
+                probe.assert_not_called()
+        self.assert_owned_slot()
+
+    def test_custom_dispatcher_blocks_host_replacement(self):
+        class StudioDispatcher(MayaDispatcherBackend):
+            pass
+
+        registry.register_dispatcher_backend(StudioDispatcher, priority=500, name="Maya")
+        original = get_host_package("maya")
+        with self.assertRaises(RegistrationConflict):
+            register()
+        self.assertEqual(get_host_package("maya"), original)
 
     def test_register_before_discovery_initializes_and_replaces_builtins(self):
         register()

@@ -180,6 +180,7 @@ class LazyImportTests(unittest.TestCase):
         script = (
             "import sys\n"
             "import auroraview_maya\n"
+            "assert 'auroraview' not in sys.modules\n"
             "for mod in ('maya', 'maya.cmds', 'maya.utils', 'qtpy', 'PySide2', 'PySide6'):\n"
             "    assert mod not in sys.modules, f'Unexpectedly imported {mod}'\n"
         )
