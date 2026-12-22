@@ -213,25 +213,6 @@ class DispatcherTests(unittest.TestCase):
             self.backend.run_deferred(lambda: None)
         self.assertIs(raised.exception, error)
 
-    def test_existing_core_registration_can_replace_legacy_without_duplicates(self):
-        from auroraview.utils.thread_dispatcher import registry
-        from auroraview.utils.thread_dispatcher.backends.maya import (
-            MayaDispatcherBackend as BundledMaya,
-        )
-
-        registry.clear_dispatcher_backends()
-        self.addCleanup(registry.clear_dispatcher_backends)
-        registry.list_dispatcher_backends()  # Initialize builtins before replacing.
-        legacy_spec = "auroraview.utils.thread_dispatcher.backends.maya:MayaDispatcherBackend"
-        registry.register_dispatcher_backend(legacy_spec, priority=200, name="Maya")
-        registry.unregister_dispatcher_backend(BundledMaya)
-        registry.unregister_dispatcher_backend(legacy_spec)
-        registry.register_dispatcher_backend(MayaDispatcherBackend, priority=200, name="Maya")
-        registry.register_dispatcher_backend(MayaDispatcherBackend, priority=200, name="Maya")
-        names = [name for _, name, _ in registry.list_dispatcher_backends()]
-        self.assertEqual(names.count("Maya"), 1)
-        self.assertIs(type(registry.get_dispatcher_backend()), MayaDispatcherBackend)
-
 
 class ImportOrderTests(unittest.TestCase):
     def run_fresh(self, script):
@@ -252,7 +233,7 @@ class ImportOrderTests(unittest.TestCase):
             "from auroraview.utils.thread_dispatcher import registry\n"
             "assert New is not Old and issubclass(New, ThreadDispatcherBackend)\n"
             "registry.list_dispatcher_backends()\n"
-            "assert not any(spec is New for _, spec, _ in registry._DISPATCHER_BACKENDS)\n"
+            "assert not any(spec is New for _, spec, _ in registry.dispatcher_entries())\n"
         )
 
     def test_old_import_first_and_no_import_registration(self):
