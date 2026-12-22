@@ -7,7 +7,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "auroraview-maya"
-version = "0.0.0.dev1"
+version = "0.1.0"
 description = "Maya host adapter for AuroraView"
 readme = "README.md"
 requires-python = ">=3.7"
