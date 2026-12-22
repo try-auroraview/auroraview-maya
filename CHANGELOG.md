@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.1.2](https://github.com/try-auroraview/auroraview-maya/compare/auroraview-maya-v0.1.1...auroraview-maya-v0.1.2) (2026-12-22)
+
+
+### Bug Fixes
+
+* upload assets during release replay ([4d17b04](https://github.com/try-auroraview/auroraview-maya/commit/4d17b045a14c44e5e4c5de1ff15e80ad7f137bd2))
+* upload assets during release replay ([429b393](https://github.com/try-auroraview/auroraview-maya/commit/429b393cc32f73ce6aa90cac7e9df33b1163baef))
+* validate adapter artifacts on release runner ([0d3eb93](https://github.com/try-auroraview/auroraview-maya/commit/0d3eb930104d5696bfd4bb5e0c9f4ef05e96a5fe))
+* validate adapter artifacts on release runner ([a2cbcfd](https://github.com/try-auroraview/auroraview-maya/commit/a2cbcfd67b83a4c02d9a9bb8c8c4683353bc475c))
+
 ## [0.1.1](https://github.com/try-auroraview/auroraview-maya/compare/auroraview-maya-v0.1.0...auroraview-maya-v0.1.1) (2026-12-22)
 
 
