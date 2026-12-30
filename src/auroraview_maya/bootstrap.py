@@ -4,32 +4,25 @@ from __future__ import annotations
 
 
 def register() -> None:
-    """Select this implementation in AuroraView's existing registries.
+    """Register Maya through Core's public host-adapter contract.
 
-    The bundled implementation remains available through legacy imports.
-    Initialize builtins before replacing their Maya entries; otherwise the
-    first discovery call would restore the bundled backend over this one.
-    Repeated calls are safe. Other DCC registrations remain intact.
+    Core 0.5.11 and newer expose ``register_host_adapter``. Older Core builds
+    retain the host registry method, so keep that path as a compatibility
+    fallback without importing Core's private dispatcher registry.
     """
-    from auroraview.adapter import AdapterPriority, get_host_registry
-    from auroraview.utils.thread_dispatcher import registry
-    from auroraview.utils.thread_dispatcher.backends.maya import (
-        MayaDispatcherBackend as BundledMaya,
-    )
-
-    from .dispatcher import MayaDispatcherBackend
     from .host import MayaHostAdapter
 
-    registry.list_dispatcher_backends()
-    for spec in (
-        BundledMaya,
-        "auroraview.utils.thread_dispatcher.backends.maya:MayaDispatcherBackend",
-        "auroraview_maya.dispatcher:MayaDispatcherBackend",
-    ):
-        while registry.unregister_dispatcher_backend(spec):
-            pass
-    registry.register_dispatcher_backend(
-        MayaDispatcherBackend, priority=registry.DispatcherPriority.MAYA, name="Maya"
-    )
-    hosts = get_host_registry()
-    hosts.register(MayaHostAdapter, priority=AdapterPriority.MAYA, name="maya")
+    try:
+        from auroraview.adapter import AdapterPriority
+    except ImportError:  # pragma: no cover - pre-priority Core compatibility
+        priority = 200
+    else:
+        priority = AdapterPriority.MAYA
+    try:
+        from auroraview.adapter import register_host_adapter
+    except ImportError:  # pragma: no cover - pre-public Core compatibility
+        from auroraview.adapter import get_host_registry
+
+        get_host_registry().register(MayaHostAdapter, priority=priority, name="maya")
+    else:
+        register_host_adapter(MayaHostAdapter, priority=priority, name="maya")

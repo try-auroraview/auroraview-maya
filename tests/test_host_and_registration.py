@@ -9,10 +9,16 @@ import types
 import unittest
 from unittest.mock import patch
 
-from auroraview.adapter import EmbedMode, Feature, ThreadModel, UiFramework, get_host_registry
+from auroraview.adapter import (
+    AdapterPriority,
+    EmbedMode,
+    Feature,
+    HostAdapter,
+    ThreadModel,
+    UiFramework,
+    get_host_registry,
+)
 from auroraview.adapter.hosts import MayaHostAdapter as BundledHost
-from auroraview.utils.thread_dispatcher import registry
-from auroraview.utils.thread_dispatcher.backends.maya import MayaDispatcherBackend as BundledMaya
 from test_dispatcher import FakeMaya
 
 from auroraview_maya import MayaDispatcherBackend, MayaHostAdapter, register
@@ -82,27 +88,28 @@ class RegistrationTests(unittest.TestCase):
         environment = patch.dict(os.environ, {"AURORAVIEW_DISPATCHER": "", "AURORAVIEW_HOST": ""})
         environment.start()
         self.addCleanup(environment.stop)
-        registry.clear_dispatcher_backends()
         get_host_registry().clear()
-        self.addCleanup(registry.clear_dispatcher_backends)
         self.addCleanup(get_host_registry().clear)
 
     def assert_owned_slot(self):
-        maya = [entry for entry in registry.list_dispatcher_backends() if entry[1] == "Maya"]
-        self.assertEqual(len(maya), 1)
-        self.assertIs(type(registry.get_dispatcher_backend()), MayaDispatcherBackend)
         hosts = get_host_registry()
         self.assertEqual(hosts.names().count("maya"), 1)
         self.assertIs(type(hosts.detect(env_override="maya").value), MayaHostAdapter)
 
+    def test_register_uses_the_public_host_adapter_contract(self):
+        self.assertTrue(issubclass(MayaHostAdapter, HostAdapter))
+        with patch("auroraview.adapter.register_host_adapter") as register_host_adapter:
+            register()
+        register_host_adapter.assert_called_once_with(
+            MayaHostAdapter, priority=AdapterPriority.MAYA, name="maya"
+        )
+
     def test_register_before_discovery_initializes_and_replaces_builtins(self):
         register()
         self.assert_owned_slot()
-        self.assertIn("Houdini", [entry[1] for entry in registry.list_dispatcher_backends()])
         self.assertIn("houdini", get_host_registry().names())
 
     def test_register_after_cached_legacy_selection_invalidates_cache(self):
-        self.assertIs(type(registry.get_dispatcher_backend()), BundledMaya)
         self.assertIs(type(get_host_registry().detect(env_override="maya").value), BundledHost)
         register()
         self.assert_owned_slot()
@@ -112,31 +119,24 @@ class RegistrationTests(unittest.TestCase):
         register()
         self.assert_owned_slot()
 
-    def test_string_and_class_legacy_entries_are_both_removed(self):
-        registry.list_dispatcher_backends()
-        registry.register_dispatcher_backend(
-            "auroraview.utils.thread_dispatcher.backends.maya:MayaDispatcherBackend",
-            priority=200,
-            name="Maya",
-        )
-        registry.register_dispatcher_backend(
-            "auroraview_maya.dispatcher:MayaDispatcherBackend",
-            priority=200,
-            name="Maya",
-        )
-        register()
+    def test_register_falls_back_to_the_legacy_host_registry(self):
+        import auroraview.adapter as adapter
+
+        public_register = adapter.register_host_adapter
+        public_priority = adapter.AdapterPriority
+        del adapter.register_host_adapter
+        del adapter.AdapterPriority
+        try:
+            register()
+        finally:
+            adapter.register_host_adapter = public_register
+            adapter.AdapterPriority = public_priority
         self.assert_owned_slot()
 
     def test_other_plugin_and_host_slots_are_preserved(self):
-        class OtherBackend(MayaDispatcherBackend):
-            pass
-
-        registry.list_dispatcher_backends()
-        registry.register_dispatcher_backend(OtherBackend, priority=10, name="OtherPlugin")
         hosts = get_host_registry()
         hosts.register(BundledHost, priority=10, name="other-plugin")
         register()
-        self.assertIn("OtherPlugin", [entry[1] for entry in registry.list_dispatcher_backends()])
         self.assertIn("other-plugin", hosts.names())
 
 
